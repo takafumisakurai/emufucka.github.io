@@ -21,15 +21,15 @@ const local = (path,ja) => (ja?'/ja':'')+path;
 const linked = (html,ja) => ja ? html.replace(/href="\/(?!\/|ja\/|image\/|data\/)/g,'href="/ja/') : html;
 const pathFor = path => path.slice(1)+'index.html';
 const headInfo = {
-  '/':['Home','ホーム','EMUFUCKA — Electronic Artist & Producer from Tokyo','Official site of Tokyo beatmaker EMUFUCKA. Explore Rebirth, the Yuzu remix, Red Bull Music Academy New York, and live sets from Sónar and SXSW.'],
-  '/profile/':['Profile','プロフィール','EMUFUCKA Biography | Tokyo Beatmaker & RBMA Alumnus','Read about EMUFUCKA’s music, from the 2013 Red Bull Music Academy in New York to his live performances, remixes and albums.'],
-  '/photos/':['Photos','写真','EMUFUCKA Photos | Sónar Barcelona & Red Bull Music Academy','Photographs of EMUFUCKA in Barcelona, New York and Tokyo, with venue details and photographer credits.'],
-  '/highlights/':['Highlights','活動歴','EMUFUCKA Highlights | Sónar, SXSW, ULTRA JAPAN & RBMA','Six moments in EMUFUCKA’s career, including performances at Sónar, ULTRA JAPAN and SXSW, and the video for “Castle”.'],
-  '/press/':['Press','メディア','EMUFUCKA Press | Interviews, Reviews & Radio','Articles, interviews, radio broadcasts and event coverage of EMUFUCKA in The Japan Times, WIRED Japan, Dazed and other publications.'],
-  '/video/':['Video','映像','EMUFUCKA Videos | Live Sets & Castle Music Video','Watch “Castle” and live footage from YouTube Space Tokyo, the Soulection Japan Tour and 2.5D.'],
-  '/audio/':['Audio','音源','EMUFUCKA Live Recordings | SXSW, Sónar & The Do-Over','Listen to EMUFUCKA’s live sets in Austin, Barcelona and New York, and a DJ mix recorded for Fremdtunes.'],
-  '/discography/':['Discography','作品一覧','EMUFUCKA Discography | Albums, EPs, Remixes & Credits','Explore Rebirth, Xosmos, Retrace and more releases by EMUFUCKA. Browse track lists, collaborations, label information and the Yuzu remix.'],
-  '/live/':['Live','公演記録','EMUFUCKA Live Archive | Tour Dates & Festivals 2012–2019','Concert dates, venues and festival appearances by EMUFUCKA, including SXSW in Austin, Sónar in Barcelona and ULTRA JAPAN in Tokyo.']
+  '/':['Home','ホーム','EMUFUCKA — Tokyo Beatmaker & Producer','Music by Tokyo beatmaker EMUFUCKA. Hear his album Rebirth, his remix of Yuzu’s “Wonderful World” and live sets from Sónar and SXSW.'],
+  '/profile/':['Profile','プロフィール','EMUFUCKA Biography | Tokyo Beatmaker & RBMA Alumnus','How Tokyo beatmaker EMUFUCKA found his way from rap to electronic music, recorded “Cavern” in New York and took his live set to Sónar and SXSW.'],
+  '/photos/':['Photos','写真','EMUFUCKA Photos | Sónar Barcelona & Red Bull Music Academy','Eight photos of EMUFUCKA at Sónar in Barcelona, YouTube Space Tokyo, The Do-Over and the Red Bull Music Academy studios in New York.'],
+  '/highlights/':['Highlights','活動歴','EMUFUCKA Highlights | Sónar, SXSW, ULTRA JAPAN & RBMA','EMUFUCKA at Red Bull Music Academy, Sónar, ULTRA JAPAN and SXSW, plus the Soulection Japan Tour and the video for “Castle.”'],
+  '/press/':['Press','メディア','EMUFUCKA Press | Interviews, Reviews & Radio','Interviews with EMUFUCKA, reviews of his music and coverage of his live sets in The Japan Times, WIRED Japan and XLR8R, plus radio playlists.'],
+  '/video/':['Video','映像','EMUFUCKA Videos | Live Sets & “Castle” Music Video','Watch EMUFUCKA’s video for “Castle,” his DJ set at YouTube Space Tokyo and live sets from 2.5D and the Soulection Japan Tour.'],
+  '/audio/':['Audio','音源','EMUFUCKA Live Recordings | SXSW, Sónar & The Do-Over','Hear EMUFUCKA live at SXSW in Austin, Sónar in Barcelona and The Do-Over in New York. His 2012 DJ mix for Fremdtunes rounds out the selection.'],
+  '/discography/':['Discography','作品一覧','EMUFUCKA Discography | Albums, EPs, Remixes & Credits','Track lists and credits for EMUFUCKA’s albums, EPs and singles, including Rebirth, Xosmos and Retrace, plus his remix of Yuzu’s “Wonderful World.”'],
+  '/live/':['Live','公演記録','EMUFUCKA Live Archive | Tour Dates & Festivals 2012–2019','EMUFUCKA’s live dates from 2012 to 2019, including Tokyo club nights, The Do-Over in New York, Sónar in Barcelona and SXSW in Austin.']
 };
 const core = Object.keys(headInfo);
 const releases = musicPages.map(p=>({...p,path:'/discography/'+p.slug+'/',parent:'/discography/'}));
@@ -111,7 +111,7 @@ function related(path,ja,detail) {
   const links=targets.map((value,index)=>{
     const target='/'+value+'/',p=details.get(target);
     let label=p?(ja?p.jaTitle:p.title):headInfo[target][+ja];
-    if(value==='discography/yuzu-remix')label=ja?'ゆず「ワンダフルワールド」':'Yuzu — Wonderful World';
+    if(value==='discography/yuzu-remix')label=ja?'ゆず「ワンダフルワールド」のリミックス':'Yuzu — “Wonderful World” (Remix)';
     return '      <a href="'+local(target,ja)+'"><span>0'+(index+1)+'</span> '+esc(label)+'</a>';
   });
   return '<nav class="related" aria-labelledby="related-heading">\n      <h2 id="related-heading">'+(ja?'関連ページ':'Explore more')+'</h2>\n'+links.join('\n')+'\n    </nav>';
@@ -147,7 +147,7 @@ function render(path,ja,original){
   const displayTitle=esc(meta.title),description=esc(meta.description);
   const canonical=abs(local(path,ja));
   const nav=core.slice(1).map(p=>'      <a href="'+local(p,ja)+'"'+(path===p?' aria-current="page"':'')+'>'+headInfo[p][+ja]+'</a>').join('\n');
-  const foot=ja?footer.replace('Social links','公式アカウント'):footer;
+  const foot=ja?footer.replace('Social links','公式アカウント').replaceAll(/aria-label="EMUFUCKA on ([^"]+)"/g,'aria-label="EMUFUCKAの$1"'):footer;
   return `<!doctype html>
 <html lang="${lang}">
 <head>

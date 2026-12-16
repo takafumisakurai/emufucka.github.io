@@ -12,13 +12,13 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => 
 }[char]));
 const hasRole = (release, role) => (release.roles || []).includes(role);
 const roleLabels = {
-  Main: "Release",
+  Main: "Primary artist",
   TrackAppearance: "Track appearance",
   Appearance: "Appearance",
   UnofficialRelease: "Unofficial release",
   Producer: "Production",
   Remix: "Remix",
-  Featuring: "Featuring"
+  Featuring: "Featured artist"
 };
 const displayRole = (role) => roleLabels[role] || String(role || "").replace(/([a-z])([A-Z])/g, "$1 $2");
 const displayYearRange = (value) => String(value || "—").replace(/^(\d{4})-(\d{4})$/, "$1–$2");
@@ -33,7 +33,20 @@ const displayDate = (value) => {
   if (day < 1 || day > 31) return months[month - 1] + " " + match[1];
   return day + " " + months[month - 1] + " " + match[1];
 };
-const displayCredit = (value) => String(value ?? "").replace(/^Emufucka\b/i, "EMUFUCKA");
+// Keep source titles and remix names intact. Normalize only the bylines and roles.
+const displayArtist = (value) => String(value ?? "")
+  .replace(/^Various$/, "Various Artists")
+  .replace(/\bEmufucka\b/gi, "EMUFUCKA")
+  .replace(/\bVaperror\b/gi, "VAPERROR")
+  .replace(/^EMUFUCKA X /, "EMUFUCKA × ")
+  .replace(/^EMUFUCKA With /, "EMUFUCKA with ");
+const displayCredit = (value) => displayArtist(value)
+  .replace(/^EMUFUCKA \/ Producer$/, "Produced by EMUFUCKA")
+  .replace(/^EMUFUCKA \/ Remix$/, "Remixed by EMUFUCKA")
+  .replace(/^EMUFUCKA \/ Featuring$/, "Featuring EMUFUCKA");
+const displayLabel = (value) => String(value ?? "")
+  .replace(/^Not On Label \(Emufucka Self-released\)$/, "Self-released by EMUFUCKA")
+  .replace(/^Not On Label$/, "No label");
 const releaseKey = (entry) => [entry.type, entry.release_id || entry.id].join(":");
 const hasFormat = (release, pattern) => pattern.test(String(release.format || "").toLowerCase());
 const countBy = (items, key) => items.reduce((counts, item) => {
@@ -126,9 +139,9 @@ const normalizeData = (data) => {
     ]
   };
 };
-const renderTracks = (tracks) => tracks && tracks.length ? '<details class="release-track-details"><summary>Track list</summary><ol class="track-list">' + tracks.map((track) =>
+const renderTracks = (tracks, fullList) => tracks && tracks.length ? '<details class="release-track-details"><summary>' + (fullList ? 'Track list' : 'Selected tracks') + '</summary><ol class="track-list">' + tracks.map((track) =>
   '<li><span class="track-position">' + escapeHtml(track.position || " ") + '</span><span class="track-body"><strong>' + escapeHtml(track.title) + '</strong>' +
-  (track.artist ? '<span class="track-artist">' + escapeHtml(track.artist) + '</span>' : '') +
+  (track.artist ? '<span class="track-artist">' + escapeHtml(displayArtist(track.artist)) + '</span>' : '') +
   ((track.credits || []).length ? '<span class="track-credit">' + escapeHtml(track.credits.map(displayCredit).join(", ")) + '</span>' : '') +
   '</span>' + (track.duration ? '<span class="track-duration">' + escapeHtml(track.duration) + '</span>' : '') + '</li>'
 ).join('') + '</ol></details>' : '';
@@ -188,11 +201,11 @@ const creditSub = (data, groupLabel, section) => {
 
 const groups = [
   ["Articles", "Articles"],
-  ["News / Events", "News / Events"],
-  ["Radio", "Radio / Broadcast"],
-  ["References", "Related Sources"],
-  ["Profiles", "Listings"],
-  ["Unlinked", "Unlinked Mentions"]
+  ["News / Events", "News & events"],
+  ["Radio", "Radio broadcasts"],
+  ["References", "Related links"],
+  ["Profiles", "Release & event listings"],
+  ["Unlinked", "Mentions without links"]
 ];
 const sortByMediaWeight = (a, b) => b.rows.length - a.rows.length || a.media.localeCompare(b.media, "en", { sensitivity: "base" });
 const groupByMedia = (items) => {
@@ -217,11 +230,13 @@ const renderEntry = ([, , country, title, url]) =>
     : '<li class="press-unlinked"><span class="press-entry-country">' + escapeHtml(country) + '</span><span class="press-entry-title">' + escapeHtml(title) + '</span></li>';
 const renderCluster = ({ media, rows, countries }) => {
   const labelsByGroup = {
-    References: ["source", "sources"],
+    Articles: ["article", "articles"],
+    Radio: ["broadcast", "broadcasts"],
+    References: ["link", "links"],
     Profiles: ["listing", "listings"],
     Unlinked: ["mention", "mentions"]
   };
-  const labels = labelsByGroup[rows[0][0]] || ["feature", "features"];
+  const labels = labelsByGroup[rows[0][0]] || ["item", "items"];
   const countLabel = rows.length === 1 ? labels[0] : labels[1];
   const meta = escapeHtml(countries.join(" / ")) + ' · ' + rows.length + ' ' + countLabel;
   const header = '<header class="press-media-heading"><h4>' + escapeHtml(media) + '</h4><span>' + meta + '</span></header>';
@@ -244,27 +259,28 @@ function renderCard(record, isCredit = false) {
     ? `<img src="${escapeHtml(record.cover)}" alt="${title} cover artwork" loading="lazy" decoding="async">`
     : `<div class="release-art-placeholder"><span>${escapeHtml(record.code)}</span><span>Artwork unavailable</span></div>`;
   const header = page ? `<a href="/discography/${page.slug}/">${title}</a>` : title;
-  const roles = isCredit ? [record.group_label] : (record.roles || []).map(displayRole);
+  const roles = isCredit ? [displayRole(record.role)] : (record.roles || []).map(displayRole);
   const released = displayDate(record.released || record.year);
   const isRebirth = page?.slug === "rebirth";
   const officialDate = page?.structured.datePublished;
   const dates = officialDate && officialDate !== record.released
     ? [[isRebirth ? "Digital release" : "Label date", displayDate(officialDate)], ["Discogs date", released]]
     : [["Released", released]];
+  const label = displayLabel(record.label);
   const metadata = isCredit
-    ? [["Credit", displayCredit(record.credit)], ["Tracks credited", record.credit_count > 1 ? record.credit_count : ""], ["Label", record.label]]
-    : [["Label", record.label], ["Format", record.format]];
+    ? [["Credit", displayCredit(record.credit)], ["Tracks credited", record.credit_count > 1 ? record.credit_count : ""], ["Label", label]]
+    : [["Label", label], ["Format", record.format]];
   const tuneCore = isRebirth ? externalLink(rebirth.url, "Listen on TuneCore") : "";
   return `<article class="release-card${isCredit ? " release-card-credit" : ""}"${anchor}>
   <figure class="release-art">${artwork}</figure>
   <div class="release-card-body">
     <header>
       <div class="release-code"><span>${escapeHtml(record.code)}</span><span>${escapeHtml(record.year || "—")}</span></div>
-      <h3>${header}</h3><p>${escapeHtml(record.artist)}</p>
+      <h3>${header}</h3><p>${escapeHtml(displayArtist(record.artist))}</p>
     </header>
     <div class="role-list">${roles.map(role => `<span>${escapeHtml(role)}</span>`).join("")}</div>
     <dl class="release-meta">${metaRows([...dates, ...metadata])}</dl>
-    ${renderTracks(record.tracks)}
+    ${renderTracks(record.tracks, !isCredit && !hasRole(record, "TrackAppearance"))}
     ${tuneCore}${externalLink(record.discogs_url, "Open on Discogs")}
   </div>
 </article>`;
@@ -289,7 +305,14 @@ export function renderDiscography(raw, images = {}) {
       ...record,
       label: page?.structured.albumRelease.recordLabel.name ?? [...new Set((record.label || "").split(", "))].join(", "),
       cover: images[record.id]?.local_url,
-      tracks: titles ? record.tracks.map((track, i) => ({ ...track, title: titles[i] })) : record.tracks
+      tracks: record.tracks?.map((track, i) => {
+        if (titles) return { ...track, title: titles[i] };
+        // On Mad-Hop Vol. 6 the archive appends the running time to the title.
+        if (record.id === 4586039 && track.title === "Pleiades 03:42" && !track.duration) {
+          return { ...track, title: "Pleiades", duration: "03:42" };
+        }
+        return track;
+      })
     };
   });
   const data = normalizeData({ ...raw, releases });
@@ -349,9 +372,9 @@ export function renderPress(rows) {
   <dl class="press-summary" aria-label="Press coverage summary" id="press-summary">
     ${summaryList(categories.map(group => group.label), summary)}
   </dl>
-  <div id="press-media-index" aria-label="Publications featuring EMUFUCKA more than once">
+  <div id="press-media-index" aria-label="Sources with multiple entries">
     <section class="press-media-index">
-      <header class="press-media-index-heading"><span>Recurring Outlets</span><strong>${repeatedMedia.length}</strong></header>
+      <header class="press-media-index-heading"><span>Outlets with multiple entries</span><strong>${repeatedMedia.length}</strong></header>
       <div class="press-media-index-list">${repeatedMedia.map(renderIndexChip).join("\n")}</div>
     </section>
   </div>
